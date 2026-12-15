@@ -207,8 +207,25 @@ $('sky').innerHTML=SKY.map(([n,x,y,w,dx,dy,t,r],i)=>`<div class="pw${n.startsWit
 const planets=[...document.querySelectorAll('.pw')];
 for(const n of Object.keys(MOOD))new Image().src=MOOD[n]; // preload
 // all planets smile on ✓ and turn sad on ✗, then go back to their own faces
+/* ---------- little sound effects (made in code, no files) ---------- */
+let ac=null;
+function audio(){try{if(navigator.audioSession)navigator.audioSession.type='playback';if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=new C()}if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+function tone(c,{f,f2,t,d,type='triangle',v=.18,lp=0,vib=0}){
+  const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  let last=g;if(lp){const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=lp;g.connect(fl);last=fl}
+  if(vib){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=6;lg.gain.value=vib;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+d+.05)}
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.setValueAtTime(v,t+d*.6);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g);last.connect(c.destination);o.start(t);o.stop(t+d+.05)}
+function sfxHappy(){const c=audio();if(!c)return;const t=c.currentTime+.02;
+  [523,659,784,1047].forEach((f,i)=>tone(c,{f,t:t+i*.09,d:.28}));
+  [1568,2093,2637].forEach((f,i)=>tone(c,{f,t:t+.42+i*.07,d:.22,type:'sine',v:.08}));
+  // giggle: quick bouncy blips
+  [0,1,2,3].forEach(i=>tone(c,{f:880-i*40,f2:1180-i*40,t:t+.75+i*.11,d:.08,type:'sine',v:.1}))}
+function sfxSad(){const c=audio();if(!c)return;const t=c.currentTime+.02;
+  // soft "wah wah wah-waaah", low-passed so it isn't harsh
+  [[392,370,.32],[370,349,.32],[349,330,.32],[330,262,.9]].forEach(([f,f2,d],i)=>tone(c,{f,f2,t:t+i*.36,d,type:'sawtooth',v:.09,lp:900,vib:i===3?6:0}))}
 let moodTimer=null;
-function moodAll(m){clearTimeout(moodTimer);
+function moodAll(m){clearTimeout(moodTimer);(m==='glad'?sfxHappy:sfxSad)();
   for(const p of planets){const img=p.querySelector('img'),n=p.querySelector('button').dataset.n;img.src=MOOD[n+'_'+(m==='glad'?'happy':'sad')];
     p.classList.remove('glad','sad','happy');void p.offsetWidth;p.classList.add(m)}
   moodTimer=setTimeout(()=>{for(const p of planets){p.querySelector('img').src=IMG[p.querySelector('button').dataset.n];p.classList.remove('glad','sad')}},2000)}
@@ -315,7 +332,7 @@ let reset2=false;$('reset').onclick=()=>{if(!reset2){reset2=true;$('reset').text
 
 $('starCount').textContent=S.stars;
 tally();
-$('go').onclick=()=>{if(hasTTS){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}$('cover').classList.add('off');deal()};
+$('go').onclick=()=>{audio();if(hasTTS){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}$('cover').classList.add('off');deal()};
 window._celebrate=celebrate;
 }
 </script>
